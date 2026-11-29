@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- A firmware typed under `hub.firmware` no longer stops the plugin from reading the one the hub runs: with `cloud.hubFirmware` on, the version read from the Ajax account is the one shown, and it is remembered across restarts. The typed one is only shown until the first read succeeds, or when `cloud.hubFirmware` is off.
+
 ### Deprecated
 
 - Node.js 22 reaches its end of life on 30 April 2027. It is still supported and tested, and is planned to be dropped in the next major version, which will require Node.js 24 or 26.

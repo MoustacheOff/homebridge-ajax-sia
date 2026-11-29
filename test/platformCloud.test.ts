@@ -493,14 +493,48 @@ describe('AjaxSiaPlatform showing the firmware of the hub', () => {
     expect(current()).toBeDefined();
   });
 
-  it('keeps the firmware the user typed', async () => {
+  it('replaces a firmware typed in the config with the one the hub runs', async () => {
     const port = await hts.start();
     const { registered } = await launch(
       { hubFirmware: true, htsHost: `tcp://127.0.0.1:${port}` }, undefined, { hub: { firmware: '9.9.9' } },
     );
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await vi.waitFor(() => expect(firmware(hubOf(registered))).toBe('2.43.121'));
+  });
+
+  it('shows the typed firmware while the hub server cannot be read', async () => {
+    const port = await hts.start({ hangUp: true });
+    const { registered, messages } = await launch(
+      { hubFirmware: true, htsHost: `tcp://127.0.0.1:${port}` }, undefined, { hub: { firmware: '9.9.9' } },
+    );
+    await vi.waitFor(() => expect(messages.warn.some((line) => line.includes('Could not read the hub firmware'))).toBe(true));
     expect(firmware(hubOf(registered))).toBe('9.9.9');
-    expect(hts.seen).toEqual([]);
+  });
+
+  it('keeps the firmware it last read after a restart, rather than an older typed one', async () => {
+    const port = await hts.start();
+    const settings = { hubFirmware: true, htsHost: `tcp://127.0.0.1:${port}` };
+    const typed = { hub: { firmware: '9.9.9' } };
+    const first = await launch(settings, undefined, typed);
+    await vi.waitFor(() => expect(firmware(hubOf(first.registered))).toBe('2.43.121'));
+    const known = [...first.registered];
+    shutdown?.();
+    await hts.stop();
+
+    const down = await hts.start({ hangUp: true });
+    await launch({ hubFirmware: true, htsHost: `tcp://127.0.0.1:${down}` }, undefined, typed, known);
+    expect(firmware(hubOf(known))).toBe('2.43.121');
+  });
+
+  it('shows the typed firmware, not an earlier read one, once reading is turned off', async () => {
+    const port = await hts.start();
+    const typed = { hub: { firmware: '9.9.9' } };
+    const first = await launch({ hubFirmware: true, htsHost: `tcp://127.0.0.1:${port}` }, undefined, typed);
+    await vi.waitFor(() => expect(firmware(hubOf(first.registered))).toBe('2.43.121'));
+    const known = [...first.registered];
+    shutdown?.();
+
+    await launch({ hubFirmware: false }, undefined, typed, known);
+    expect(firmware(hubOf(known))).toBe('9.9.9');
   });
 
   it('does not connect to the hub server when the user turned it off', async () => {

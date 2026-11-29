@@ -43,7 +43,7 @@ export interface CloudConfig {
   statusDevices: boolean;
   /** Keep a connection open to the Ajax account, as the Ajax app does, to learn of changes as they happen. */
   liveUpdates: boolean;
-  /** Show the firmware the hub runs, read from the Ajax account, unless the user typed one. */
+  /** Show the firmware the hub runs, read from the Ajax account. It replaces one typed under `hub`. */
   hubFirmware: boolean;
   /** Replaces the host of the hub connection; only meant for tests. */
   htsHost?: string;

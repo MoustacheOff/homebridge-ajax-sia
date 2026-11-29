@@ -306,7 +306,7 @@
             "title": "Show the hub firmware",
             "type": "boolean",
             "default": true,
-            "description": "Read the firmware the hub runs from the Ajax account, once a day, and show it in HomeKit. Only applies once the account is set, and when no firmware is typed under Hub information.",
+            "description": "Read the firmware the hub runs from the Ajax account, once a day, and show it in HomeKit, in place of one typed under Hub information. Only applies once the account is set.",
             "condition": {
               "functionBody": "return !!model.cloud && !!model.cloud.enabled;"
             }

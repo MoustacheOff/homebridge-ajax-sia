@@ -292,7 +292,7 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
     let firmwareWarned = false;
     let firmwareTimer: NodeJS.Timeout | undefined;
     const readFirmware = async (): Promise<void> => {
-      if (stopped || !settings.hubFirmware || config.hub.firmware) {
+      if (stopped || !settings.hubFirmware) {
         return;
       }
       try {
@@ -317,12 +317,12 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
           this.log.info(`The hub runs firmware ${version}`);
         } else if (!firmwareWarned) {
           firmwareWarned = true;
-          this.log.warn('Ajax did not tell which firmware the hub runs; HomeKit shows the version of this plugin instead');
+          this.log.warn('Ajax did not tell which firmware the hub runs; HomeKit keeps the version it shows');
         }
       } catch (error) {
         if (!firmwareWarned && !stopped) {
           firmwareWarned = true;
-          this.log.warn(`Could not read the hub firmware from Ajax (${describe(error)}); HomeKit shows the version of this plugin instead`);
+          this.log.warn(`Could not read the hub firmware from Ajax (${describe(error)}); HomeKit keeps the version it shows`);
         }
       }
     };
@@ -356,7 +356,9 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
     if (hub.context.arm) {
       model.restore(hub.context.arm);
     }
-    this.hub = new HubAccessory(this.api, hub, model, commander, config.hub);
+    // A firmware read from the account is newer than one typed in the config, which nobody updates with the hub.
+    const read = config.cloud?.hubFirmware ? hub.context.firmware : undefined;
+    this.hub = new HubAccessory(this.api, hub, model, commander, read ? { ...config.hub, firmware: read } : config.hub);
 
     const temperature = config.cloud?.temperatureSensors ?? false;
     for (const device of config.devices) {

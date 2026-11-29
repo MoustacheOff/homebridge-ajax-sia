@@ -8,6 +8,8 @@ export type HubContext = {
   accountId: string;
   /** Last known arming state, so HomeKit has something to show right after a restart. */
   arm?: ReturnType<AjaxModel['snapshot']>;
+  /** Last firmware read from the Ajax account, shown right after a restart, before it is read again. */
+  firmware?: string;
 };
 
 export type Target = 'away' | 'night' | 'disarmed';
@@ -32,7 +34,7 @@ export class HubAccessory {
    */
   constructor(
     private readonly api: API,
-    accessory: PlatformAccessory<HubContext>,
+    private readonly accessory: PlatformAccessory<HubContext>,
     model: AjaxModel,
     private readonly commander?: Commander,
     info: AccessoryInfo = {},
@@ -81,9 +83,13 @@ export class HubAccessory {
     });
   }
 
-  /** The firmware the hub runs, once it is known. */
+  /** The firmware the hub runs, as just read from the Ajax account. Remembered across restarts. */
   setFirmware(version: string): void {
     this.information.updateCharacteristic(this.api.hap.Characteristic.FirmwareRevision, version);
+    if (this.accessory.context.firmware !== version) {
+      this.accessory.context.firmware = version;
+      this.api.updatePlatformAccessories([this.accessory]);
+    }
   }
 
   dispose(): void {
