@@ -4,21 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-29
+
 ### Added
 
 - The firmware each detector runs is now read from the Ajax account too, with the hub's (`cloud.hubFirmware`), and shown in HomeKit in place of a typed one or of the version of the plugin.
-
-### Fixed
-
-- A firmware typed under `hub.firmware` no longer stops the plugin from reading the one the hub runs: with `cloud.hubFirmware` on, the version read from the Ajax account is the one shown, and it is remembered across restarts. The typed one is only shown until the first read succeeds, or when `cloud.hubFirmware` is off.
+- The sirens and keyfobs of the Ajax account (StreetSiren, HomeSiren, SpaceControl, button and the like) are exposed in HomeKit for their **battery**, **tamper** and **connection** (`cloud.statusDevices`, **off unless you turn it on**, and it needs `cloud.discoverDevices`). They detect nothing and HomeKit has no siren or keyfob tile, so each shows as a contact sensor that always reads closed; Apple Home flags it as "No Response" when it is offline. They also react to the hub's SIA events for their zone (lid open, battery low, connection lost). The new device types `siren` and `remote` can be used under `devices` as well.
 
 ### Deprecated
 
 - Node.js 22 reaches its end of life on 30 April 2027. It is still supported and tested, and is planned to be dropped in the next major version, which will require Node.js 24 or 26.
 
-### Added
+### Fixed
 
-- The sirens and keyfobs of the Ajax account (StreetSiren, HomeSiren, SpaceControl, button and the like) are exposed in HomeKit for their **battery**, **tamper** and **connection** (`cloud.statusDevices`, **off unless you turn it on**, and it needs `cloud.discoverDevices`). They detect nothing and HomeKit has no siren or keyfob tile, so each shows as a contact sensor that always reads closed; Apple Home flags it as "No Response" when it is offline. They also react to the hub's SIA events for their zone (lid open, battery low, connection lost). The new device types `siren` and `remote` can be used under `devices` as well.
+- A firmware typed under `hub.firmware` no longer stops the plugin from reading the one the hub runs: with `cloud.hubFirmware` on, the version read from the Ajax account is the one shown, and it is remembered across restarts. The typed one is only shown until the first read succeeds, or when `cloud.hubFirmware` is off.
 
 ## [1.4.0] - 2026-11-16
 
@@ -149,7 +148,8 @@ First release.
   - The plugin names itself `Homebridge`, with the operating system it runs on (read from the machine, for example `Debian GNU/Linux bookworm 12.15 aarch64` or `macOS 27.0.1`), in the list of sessions of the Ajax account, and renames its session when that name changes.
 - `scripts/probe.mjs`, a read-only check of an Ajax account that ends its session when it exits.
 
-[Unreleased]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.1.4...v1.2.0
