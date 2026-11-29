@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- The firmware each detector runs is now read from the Ajax account too, with the hub's (`cloud.hubFirmware`), and shown in HomeKit in place of a typed one or of the version of the plugin.
+
 ### Fixed
 
 - A firmware typed under `hub.firmware` no longer stops the plugin from reading the one the hub runs: with `cloud.hubFirmware` on, the version read from the Ajax account is the one shown, and it is remembered across restarts. The typed one is only shown until the first read succeeds, or when `cloud.hubFirmware` is off.

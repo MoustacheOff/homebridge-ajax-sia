@@ -2,8 +2,9 @@ import { connect } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
-  HtsError, TYPE, crc16, decodeFirmware, decodeFrame, decodeMessage, decodeParams, decrypt, encodeFrame, encodeMessage,
-  encodeParams, encrypt, parseRows, readHubFirmware, solveChallenge, type HtsMessage, type HtsOptions,
+  HtsError, TYPE, crc16, decodeDeviceFirmware, decodeFirmware, decodeFrame, decodeMessage,
+  decodeParams, decrypt, encodeFrame, encodeMessage,
+  encodeParams, encrypt, parseRows, readFirmwares, solveChallenge, type HtsMessage, type HtsOptions,
 } from '../../src/cloud/hts.js';
 import { FIRMWARE, FakeHts, type Behaviour } from './fakeHts.js';
 
@@ -116,6 +117,13 @@ describe('HTS handshake and firmware', () => {
     expect(decodeFirmware(bytes(0x00, 0x01, 0x86, 0xa0))).toBe('1.0.0');
   });
 
+  it('reads the firmware of a device as one number per byte, and none from zeroes', () => {
+    expect(decodeDeviceFirmware(bytes(0x05, 0x3b, 0x03, 0x03))).toBe('5.59.3.3');
+    expect(decodeDeviceFirmware(bytes(0, 0, 0, 0))).toBeUndefined();
+    expect(decodeDeviceFirmware(Buffer.alloc(8))).toBeUndefined();
+    expect(decodeDeviceFirmware(bytes(5, 59, 3))).toBeUndefined();
+  });
+
   it('refuses what cannot be a version', () => {
     expect(decodeFirmware(bytes(0x80, 0x00, 0x00, 0x00))).toBeUndefined();
     expect(decodeFirmware(bytes(0xde, 0xad, 0xbe, 0xef))).toBeUndefined();
@@ -139,7 +147,7 @@ describe('HTS handshake and firmware', () => {
   });
 });
 
-describe('readHubFirmware', () => {
+describe('readFirmwares', () => {
   const fake = new FakeHts();
   let seen: HtsMessage[];
 
@@ -158,13 +166,14 @@ describe('readHubFirmware', () => {
       deviceModel: 'Homebridge',
       deviceOs: 'Debian GNU/Linux 12 aarch64',
       timeoutMs: 2000,
+      quietMs: 100,
       open: () => connect(port, '127.0.0.1'),
     };
   }
 
   it('introduces itself, answers the challenge, asks each hub for its status and reads the version', async () => {
     const options = await serve();
-    expect(await readHubFirmware(options)).toEqual(new Map([['0A1B2C3D', '2.43.121']]));
+    expect((await readFirmwares(options)).hubs).toEqual(new Map([['0A1B2C3D', '2.43.121']]));
 
     const [hello, ackOfChallenge, answer, ackOfConnected, request] = seen;
     expect(hello).toMatchObject({ type: TYPE.userRegistration, sender: 0xdeadbeef, receiver: 0 });
@@ -186,14 +195,14 @@ describe('readHubFirmware', () => {
 
   it('acknowledges what the hub sends, so that the server does not send it again', async () => {
     const options = await serve();
-    await readHubFirmware(options);
+    await readFirmwares(options);
     // The challenge, the answer to the login, and the report of the hub.
     await expect.poll(() => seen.filter((message) => message.type === TYPE.ack).length).toBeGreaterThanOrEqual(3);
   });
 
   it('finds the version in the settings when the status does not carry it', async () => {
     const options = await serve({ carriedBy: 'settings' });
-    expect(await readHubFirmware(options)).toEqual(new Map([['0A1B2C3D', '2.43.121']]));
+    expect((await readFirmwares(options)).hubs).toEqual(new Map([['0A1B2C3D', '2.43.121']]));
   });
 
   it('reads every hub of the account', async () => {
@@ -201,44 +210,58 @@ describe('readHubFirmware', () => {
       hubs: ['0A1B2C3D', '00000042'],
       firmware: { '0A1B2C3D': FIRMWARE, '00000042': bytes(0x00, 0x03, 0xa9, 0xf9) },
     });
-    expect(await readHubFirmware(options)).toEqual(new Map([['0A1B2C3D', '2.43.121'], ['00000042', '2.40.121']]));
+    expect((await readFirmwares(options)).hubs).toEqual(new Map([['0A1B2C3D', '2.43.121'], ['00000042', '2.40.121']]));
   });
 
   it('leaves out a hub that does not say, once the others have answered or time is up', async () => {
     const options = await serve({ hubs: ['0A1B2C3D', '00000042'], firmware: { '0A1B2C3D': FIRMWARE } });
-    expect(await readHubFirmware({ ...options, timeoutMs: 400 })).toEqual(new Map([['0A1B2C3D', '2.43.121']]));
+    expect((await readFirmwares({ ...options, timeoutMs: 400 })).hubs).toEqual(new Map([['0A1B2C3D', '2.43.121']]));
   });
 
   it('gives an empty answer when the hub reports a value that is not a version', async () => {
     const options = await serve({ firmware: { '0A1B2C3D': bytes(0xde, 0xad, 0xbe, 0xef) } });
-    await expect(readHubFirmware({ ...options, timeoutMs: 400 })).rejects.toThrow(HtsError);
+    await expect(readFirmwares({ ...options, timeoutMs: 400 })).rejects.toThrow(HtsError);
+  });
+
+  it('reads the firmware of each device beside the one of the hub', async () => {
+    const devices = { '30E2CDA8': bytes(5, 62, 4, 1), '30E2BB49': bytes(9, 58, 21, 16), '00000001': bytes(0, 0, 0, 0) };
+    const options = await serve({ devices });
+    const read = await readFirmwares(options);
+    expect(read.devices).toEqual(new Map([['30E2CDA8', '5.62.4.1'], ['30E2BB49', '9.58.21.16']]));
+    expect(read.hubs).toEqual(new Map([['0A1B2C3D', '2.43.121']]));
+  });
+
+  it('keeps what the devices said when the hub does not say', async () => {
+    const options = await serve({ firmware: {}, devices: { '30E2CDA8': bytes(5, 62, 4, 1) } });
+    const read = await readFirmwares({ ...options, timeoutMs: 400 });
+    expect(read).toEqual({ hubs: new Map(), devices: new Map([['30E2CDA8', '5.62.4.1']]) });
   });
 
   it('carries on past a frame that does not decode', async () => {
     const options = await serve({ noise: true });
-    expect(await readHubFirmware(options)).toEqual(new Map([['0A1B2C3D', '2.43.121']]));
+    expect((await readFirmwares(options)).hubs).toEqual(new Map([['0A1B2C3D', '2.43.121']]));
   });
 
   it('fails when the server never answers', async () => {
     const options = await serve({ silent: true });
-    await expect(readHubFirmware({ ...options, timeoutMs: 200 })).rejects.toThrow(/Timed out/);
+    await expect(readFirmwares({ ...options, timeoutMs: 200 })).rejects.toThrow(/Timed out/);
   });
 
   it('fails when the server hangs up', async () => {
     const options = await serve({ hangUp: true });
-    await expect(readHubFirmware(options)).rejects.toThrow(HtsError);
+    await expect(readFirmwares(options)).rejects.toThrow(HtsError);
   });
 
   it('fails when the challenge is not one', async () => {
     const options = await serve({ challenge: bytes(1) });
-    await expect(readHubFirmware(options)).rejects.toThrow(/challenge/);
+    await expect(readFirmwares(options)).rejects.toThrow(/challenge/);
   });
 
   it('closes the connection when it is done', async () => {
     const options = await serve();
     let closed = false;
     const open = options.open!;
-    await readHubFirmware({ ...options, open: () => open().on('close', () => void (closed = true)) });
+    await readFirmwares({ ...options, open: () => open().on('close', () => void (closed = true)) });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(closed).toBe(true);
   });

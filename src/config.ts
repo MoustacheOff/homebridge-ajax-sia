@@ -43,10 +43,12 @@ export interface CloudConfig {
   statusDevices: boolean;
   /** Keep a connection open to the Ajax account, as the Ajax app does, to learn of changes as they happen. */
   liveUpdates: boolean;
-  /** Show the firmware the hub runs, read from the Ajax account. It replaces one typed under `hub`. */
+  /** Show the firmware the hub and the detectors run, read from the Ajax account. It replaces a typed one. */
   hubFirmware: boolean;
   /** Replaces the host of the hub connection; only meant for tests. */
   htsHost?: string;
+  /** Replaces the quiet time that ends a read of that connection; only meant for tests. */
+  htsQuietMs?: number;
 }
 
 export interface Config {
@@ -305,5 +307,6 @@ function parseCloud(value: unknown, errors: string[]): CloudConfig | undefined {
     liveUpdates: flag('liveUpdates'),
     hubFirmware: flag('hubFirmware'),
     ...(text('htsHost') ? { htsHost: text('htsHost') as string } : {}),
+    ...(typeof raw.htsQuietMs === 'number' ? { htsQuietMs: raw.htsQuietMs } : {}),
   };
 }

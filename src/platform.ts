@@ -8,7 +8,7 @@ import { CloudController } from './cloud/controller.js';
 import { LiveDevices } from './cloud/live.js';
 import { sensorKind } from './cloud/deviceTypes.js';
 import { GrpcChannel } from './cloud/grpc.js';
-import { readHubFirmware } from './cloud/hts.js';
+import { readFirmwares } from './cloud/hts.js';
 import { CloudStore } from './cloud/store.js';
 import { parseConfig, STATUS_TYPES, type Config } from './config.js';
 import { describeCode } from './sia/codes.js';
@@ -49,6 +49,8 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
   private readonly zones: ZoneAccessory[] = [];
   private readonly zoneByNumber = new Map<number, ZoneAccessory>();
   private devicesRead = false;
+  /** Firmware of each device of the Ajax account, by its id, as last read. */
+  private deviceFirmwares = new Map<string, string>();
   private readonly announcedZones = new Set<number>();
   private server?: SiaServer;
   private hub?: HubAccessory;
@@ -302,7 +304,7 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
           return client.current!;
         });
         const hubId = await attempt(() => controller.hubId());
-        const versions = await readHubFirmware({
+        const read = await readFirmwares({
           token: session.token,
           userId: session.userId,
           deviceId: store.deviceId,
@@ -310,8 +312,17 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
           deviceModel: settings.deviceModel,
           deviceOs: settings.deviceOs,
           ...(settings.htsHost ? { host: settings.htsHost } : {}),
+          ...(settings.htsQuietMs !== undefined ? { quietMs: settings.htsQuietMs } : {}),
         });
-        const version = versions.get(hubId.toUpperCase()) ?? (versions.size === 1 ? [...versions.values()][0] : undefined);
+        if (stopped) {
+          return;
+        }
+        this.deviceFirmwares = read.devices;
+        const updated = this.zones.filter((zone) => this.applyFirmware(zone)).length;
+        if (updated > 0) {
+          this.log.info(`Read the firmware of ${updated} of your detectors from your Ajax account`);
+        }
+        const version = read.hubs.get(hubId.toUpperCase()) ?? (read.hubs.size === 1 ? [...read.hubs.values()][0] : undefined);
         if (version) {
           this.hub?.setFirmware(version);
           this.log.info(`The hub runs firmware ${version}`);
@@ -361,6 +372,7 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
     this.hub = new HubAccessory(this.api, hub, model, commander, read ? { ...config.hub, firmware: read } : config.hub);
 
     const temperature = config.cloud?.temperatureSensors ?? false;
+    const firmware = config.cloud?.hubFirmware ?? false;
     for (const device of config.devices) {
       const uuid = hap.uuid.generate(`ajax-sia:zone:${config.accountId}:${device.zone}`);
       wanted.add(uuid);
@@ -377,7 +389,7 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
         hap.Categories.SENSOR,
         { zone: device.zone, type: device.type, discovered: false },
       );
-      this.addZone(new ZoneAccessory(this.api, accessory, device, model, config.motionResetSeconds, { temperature }));
+      this.addZone(new ZoneAccessory(this.api, accessory, device, model, config.motionResetSeconds, { temperature, firmware }));
     }
 
     // Detectors found in the Ajax account earlier stay where they were while the account is not asked again:
@@ -393,7 +405,7 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
         }
         wanted.add(accessory.UUID);
         const device = { zone, type, name: accessory.displayName };
-        this.addZone(new ZoneAccessory(this.api, accessory, device, model, config.motionResetSeconds, { temperature }));
+        this.addZone(new ZoneAccessory(this.api, accessory, device, model, config.motionResetSeconds, { temperature, firmware }));
       }
     }
 
@@ -402,6 +414,15 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
       this.log.info(`Removing ${stale.length} accessory(ies) no longer configured`);
       this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, stale);
     }
+  }
+
+  /** Gives a detector the firmware last read for it. Returns whether there was one. */
+  private applyFirmware(zone: ZoneAccessory): boolean {
+    const version = zone.cloudId ? this.deviceFirmwares.get(zone.cloudId) : undefined;
+    if (version) {
+      zone.setFirmware(version);
+    }
+    return version !== undefined;
   }
 
   private addZone(zone: ZoneAccessory): void {
@@ -440,6 +461,7 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
       const known = this.zoneByNumber.get(device.index);
       if (known) {
         known.applyCloud(device);
+        this.applyFirmware(known);
         continue;
       }
       const type = sensorKind(device.family);
@@ -451,10 +473,11 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
       const name = (names.get(device.name) ?? 0) > 1 ? `${device.name} ${device.index}` : device.name;
       const uuid = hap.uuid.generate(`ajax-sia:zone:${config.accountId}:${device.index}`);
       const accessory = this.obtain<ZoneContext>(uuid, name, hap.Categories.SENSOR, { zone: device.index, type, discovered: true });
-      const options = { temperature: settings.temperatureSensors };
+      const options = { temperature: settings.temperatureSensors, firmware: settings.hubFirmware };
       const zone = new ZoneAccessory(this.api, accessory, { zone: device.index, name, type }, model, config.motionResetSeconds, options);
       this.addZone(zone);
       zone.applyCloud(device);
+      this.applyFirmware(zone);
       this.log.info(`Found ${device.name} (zone ${device.index}) in your Ajax account: exposed as "${name}"`);
     }
 

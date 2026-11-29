@@ -4,7 +4,7 @@ import { connect as tcpConnect } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 
 /**
- * Reads the firmware a hub is running from the second connection the Ajax mobile apps keep open to the hub
+ * Reads the firmware a hub and its devices are running from the second connection the Ajax mobile apps keep open to the hub
  * through Ajax's servers ("HTS"). The gRPC calls the rest of this plugin makes do not carry that value.
  *
  * Like the rest of the cloud client this speaks the protocol of the Ajax mobile apps; it is not an official API.
@@ -226,8 +226,26 @@ export function decodeFirmware(value: Buffer): string | undefined {
   return `${major}.${minor}.${packed % 1000}`;
 }
 
-/** Key of the firmware version in the rows a hub reports. */
+/** Key of the firmware version in the row of a hub. */
 const KEY_FIRMWARE = 0x37;
+/** Key of the firmware version in the row of a device. */
+const KEY_DEVICE_FIRMWARE = 0xb0;
+/** Once every hub has answered, how long without a message before the reports are taken to be over. */
+const QUIET_MS = 3000;
+
+/**
+ * The firmware version of a device is four bytes, one for each number: `05 3e 04 01` is 5.62.4.1.
+ * All zeroes is what a row without a version carries.
+ */
+export function decodeDeviceFirmware(value: Buffer): string | undefined {
+  return value.length === 4 && value.readUInt32BE() !== 0 ? [...value].join('.') : undefined;
+}
+
+/** The firmware versions read, by id (eight hexadecimal digits, upper case). What did not say is left out. */
+export interface Firmwares {
+  hubs: Map<string, string>;
+  devices: Map<string, string>;
+}
 
 /**
  * Splits the parameters of a status or settings report into rows: a four-byte id, then pairs of a one-byte key and
@@ -269,6 +287,8 @@ export interface HtsOptions {
   port?: number;
   /** For the whole exchange. */
   timeoutMs?: number;
+  /** Replaces the quiet time that ends the exchange; for tests. */
+  quietMs?: number;
   /** Replaces the TLS connection; for tests. */
   open?: () => Duplex;
 }
@@ -418,10 +438,10 @@ function parseConnected(payload: Buffer): Hub[] {
 }
 
 /**
- * Asks the hubs of the account for their status and reads the firmware each one runs.
- * Resolves with the version by hub id (eight hexadecimal digits, upper case); a hub that did not say is left out.
+ * Asks the hubs of the account for their status and reads the firmware each hub and device runs.
+ * Fails when nothing at all could be read.
  */
-export async function readHubFirmware(options: HtsOptions): Promise<Map<string, string>> {
+export async function readFirmwares(options: HtsOptions): Promise<Firmwares> {
   const deadline = Date.now() + (options.timeoutMs ?? 20_000);
   const socket = options.open?.() ?? open(options.host ?? HOST, options.port ?? PORT);
   const sender = Number(BigInt(`0x${options.userId}`) & 0xffffffffn);
@@ -464,14 +484,16 @@ export async function readHubFirmware(options: HtsOptions): Promise<Map<string, 
       }
     }
 
-    const versions = new Map<string, string>();
-    while (versions.size < hubs.length) {
+    const read: Firmwares = { hubs: new Map(), devices: new Map() };
+    for (;;) {
+      // Until every hub has answered, wait for the whole time allowed; then only until the reports stop coming.
+      const answered = read.hubs.size >= hubs.length;
       let message: HtsMessage;
       try {
-        message = await link.receive(deadline);
+        message = await link.receive(answered ? Math.min(deadline, Date.now() + (options.quietMs ?? QUIET_MS)) : deadline);
       } catch (error) {
-        if (versions.size > 0) {
-          break;
+        if (read.hubs.size > 0 || read.devices.size > 0) {
+          return read;
         }
         throw error;
       }
@@ -486,13 +508,22 @@ export async function readHubFirmware(options: HtsOptions): Promise<Map<string, 
         continue;
       }
       for (const [id, row] of parseRows(params.slice(1))) {
-        const version = decodeFirmware(row.get(KEY_FIRMWARE) ?? Buffer.alloc(0));
-        if (version && hubs.some((hub) => hub.id === id)) {
-          versions.set(id, version);
+        if (hubs.some((hub) => hub.id === id)) {
+          const version = decodeFirmware(row.get(KEY_FIRMWARE) ?? Buffer.alloc(0));
+          if (version) {
+            read.hubs.set(id, version);
+          }
+        } else {
+          const version = decodeDeviceFirmware(row.get(KEY_DEVICE_FIRMWARE) ?? Buffer.alloc(0));
+          if (version) {
+            read.devices.set(id, version);
+          }
         }
       }
+      if (Date.now() >= deadline) {
+        return read;
+      }
     }
-    return versions;
   } finally {
     link.close();
   }

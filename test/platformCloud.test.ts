@@ -476,7 +476,7 @@ describe('AjaxSiaPlatform showing the firmware of the hub', () => {
 
   it('shows what the hub runs, read from the Ajax account', async () => {
     const port = await hts.start();
-    const { registered, messages } = await launch({ hubFirmware: true, htsHost: `tcp://127.0.0.1:${port}` });
+    const { registered, messages } = await launch({ hubFirmware: true, htsQuietMs: 50, htsHost: `tcp://127.0.0.1:${port}` });
     await vi.waitFor(() => expect(messages.info.some((line) => line.includes('The hub runs firmware 2.43.121'))).toBe(true));
     expect(firmware(hubOf(registered))).toBe('2.43.121');
     // It introduced itself the way the app does, with the session of the login.
@@ -486,7 +486,7 @@ describe('AjaxSiaPlatform showing the firmware of the hub', () => {
 
   it('keeps showing the version of the plugin, and keeps talking to Ajax, when the hub server cannot be read', async () => {
     const port = await hts.start({ hangUp: true });
-    const { registered, messages, current } = await launch({ hubFirmware: true, htsHost: `tcp://127.0.0.1:${port}` });
+    const { registered, messages, current } = await launch({ hubFirmware: true, htsQuietMs: 50, htsHost: `tcp://127.0.0.1:${port}` });
     await vi.waitFor(() => expect(messages.warn.some((line) => line.includes('Could not read the hub firmware'))).toBe(true));
     expect(firmware(hubOf(registered))).not.toBe('2.43.121');
     expect(messages.error).toEqual([]);
@@ -496,7 +496,7 @@ describe('AjaxSiaPlatform showing the firmware of the hub', () => {
   it('replaces a firmware typed in the config with the one the hub runs', async () => {
     const port = await hts.start();
     const { registered } = await launch(
-      { hubFirmware: true, htsHost: `tcp://127.0.0.1:${port}` }, undefined, { hub: { firmware: '9.9.9' } },
+      { hubFirmware: true, htsQuietMs: 50, htsHost: `tcp://127.0.0.1:${port}` }, undefined, { hub: { firmware: '9.9.9' } },
     );
     await vi.waitFor(() => expect(firmware(hubOf(registered))).toBe('2.43.121'));
   });
@@ -504,7 +504,7 @@ describe('AjaxSiaPlatform showing the firmware of the hub', () => {
   it('shows the typed firmware while the hub server cannot be read', async () => {
     const port = await hts.start({ hangUp: true });
     const { registered, messages } = await launch(
-      { hubFirmware: true, htsHost: `tcp://127.0.0.1:${port}` }, undefined, { hub: { firmware: '9.9.9' } },
+      { hubFirmware: true, htsQuietMs: 50, htsHost: `tcp://127.0.0.1:${port}` }, undefined, { hub: { firmware: '9.9.9' } },
     );
     await vi.waitFor(() => expect(messages.warn.some((line) => line.includes('Could not read the hub firmware'))).toBe(true));
     expect(firmware(hubOf(registered))).toBe('9.9.9');
@@ -512,7 +512,7 @@ describe('AjaxSiaPlatform showing the firmware of the hub', () => {
 
   it('keeps the firmware it last read after a restart, rather than an older typed one', async () => {
     const port = await hts.start();
-    const settings = { hubFirmware: true, htsHost: `tcp://127.0.0.1:${port}` };
+    const settings = { hubFirmware: true, htsQuietMs: 50, htsHost: `tcp://127.0.0.1:${port}` };
     const typed = { hub: { firmware: '9.9.9' } };
     const first = await launch(settings, undefined, typed);
     await vi.waitFor(() => expect(firmware(hubOf(first.registered))).toBe('2.43.121'));
@@ -521,20 +521,35 @@ describe('AjaxSiaPlatform showing the firmware of the hub', () => {
     await hts.stop();
 
     const down = await hts.start({ hangUp: true });
-    await launch({ hubFirmware: true, htsHost: `tcp://127.0.0.1:${down}` }, undefined, typed, known);
+    await launch({ hubFirmware: true, htsQuietMs: 50, htsHost: `tcp://127.0.0.1:${down}` }, undefined, typed, known);
     expect(firmware(hubOf(known))).toBe('2.43.121');
   });
 
   it('shows the typed firmware, not an earlier read one, once reading is turned off', async () => {
     const port = await hts.start();
     const typed = { hub: { firmware: '9.9.9' } };
-    const first = await launch({ hubFirmware: true, htsHost: `tcp://127.0.0.1:${port}` }, undefined, typed);
+    const first = await launch({ hubFirmware: true, htsQuietMs: 50, htsHost: `tcp://127.0.0.1:${port}` }, undefined, typed);
     await vi.waitFor(() => expect(firmware(hubOf(first.registered))).toBe('2.43.121'));
     const known = [...first.registered];
     shutdown?.();
 
     await launch({ hubFirmware: false }, undefined, typed, known);
     expect(firmware(hubOf(known))).toBe('9.9.9');
+  });
+
+  it('shows what each detector runs, in place of a typed firmware, and remembers it', async () => {
+    handlers['StreamLightDevicesService/execute'] = () => ({
+      stream: [snapshot(hubDevice({ id: '30E2CDA8', name: 'DoorProtect Plus', index: 1, type: 4 }))],
+    });
+    const port = await hts.start({ devices: { '30E2CDA8': Buffer.from([5, 62, 4, 1]) } });
+    const typed = { devices: [{ zone: 1, name: 'Front door', type: 'contact', firmware: '1.0.0' }] };
+    const { registered, messages } = await launch(
+      { hubFirmware: true, htsQuietMs: 50, htsHost: `tcp://127.0.0.1:${port}` }, undefined, typed,
+    );
+    const door = registered.find((accessory) => accessory.displayName === 'Front door')!;
+    await vi.waitFor(() => expect(firmware(door as never)).toBe('5.62.4.1'));
+    expect((door as { context: { firmware?: string } }).context.firmware).toBe('5.62.4.1');
+    expect(messages.warn).toEqual(expect.not.arrayContaining([expect.stringContaining('firmware')]));
   });
 
   it('does not connect to the hub server when the user turned it off', async () => {

@@ -16,6 +16,8 @@ export interface Behaviour {
   hubs?: string[];
   /** The report to send for a request of this kind (7: status, 3: settings), by hub id. */
   firmware?: Record<string, Buffer>;
+  /** Rows of devices added to the status report: firmware bytes by device id. */
+  devices?: Record<string, Buffer>;
   /** Which kind of report carries the firmware. */
   carriedBy?: 'status' | 'settings';
   challenge?: Buffer;
@@ -89,11 +91,14 @@ export class FakeHts {
             const body = kind === carrier && firmware[hubId]
               ? [bytes(0x03), bytes(1), bytes(0x37), firmware[hubId]!]
               : [bytes(0x03), bytes(1)];
+            const rows = kind === 7
+              ? Object.entries(behaviour.devices ?? {}).flatMap(([id, value]) => [Buffer.from(id, 'hex'), bytes(0xb0), value])
+              : [];
             reply({
               type: TYPE.updates,
               seq: 300 + kind,
               sender: message.receiver,
-              payload: encodeParams([bytes(kind === 3 ? 5 : 9), Buffer.from(hubId, 'hex'), ...body]),
+              payload: encodeParams([bytes(kind === 3 ? 5 : 9), Buffer.from(hubId, 'hex'), ...body, ...rows]),
             });
           }
         }

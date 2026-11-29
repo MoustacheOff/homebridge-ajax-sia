@@ -11,11 +11,15 @@ export type ZoneContext = {
   type: ZoneType;
   /** Created from the Ajax account rather than from the configuration. */
   discovered?: boolean;
+  /** Last firmware read from the Ajax account, shown right after a restart, before it is read again. */
+  firmware?: string;
 };
 
 export interface ZoneOptions {
   /** Add a temperature sensor when the Ajax account reports a temperature for the detector. */
   temperature?: boolean;
+  /** The firmware is read from the Ajax account: show the last one read rather than the typed one. */
+  firmware?: boolean;
 }
 
 type ServiceClass = WithUUID<new (displayName?: string, subtype?: string) => Service>;
@@ -66,7 +70,10 @@ export class ZoneAccessory {
       .setCharacteristic(Characteristic.Manufacturer, 'Ajax Systems')
       .setCharacteristic(Characteristic.Model, device.model ?? DEFAULT_MODEL[device.type])
       .setCharacteristic(Characteristic.SerialNumber, device.serial ?? `Device ${device.zone}`)
-      .setCharacteristic(Characteristic.FirmwareRevision, device.firmware ?? PLUGIN_VERSION);
+      .setCharacteristic(
+        Characteristic.FirmwareRevision,
+        (options.firmware ? accessory.context.firmware : undefined) ?? device.firmware ?? PLUGIN_VERSION,
+      );
 
     this.binding = this.bindingFor(device.type);
     this.service = accessory.services.find((existing) => existing.UUID === this.binding.service.UUID)
@@ -100,6 +107,21 @@ export class ZoneAccessory {
 
   dispose(): void {
     clearTimeout(this.resetTimer);
+  }
+
+  /** The id the Ajax account knows this detector by, once the account was read. */
+  get cloudId(): string | undefined {
+    return this.cloud?.id.toUpperCase();
+  }
+
+  /** The firmware the detector runs, as just read from the Ajax account. Remembered across restarts. */
+  setFirmware(version: string): void {
+    const { Service, Characteristic } = this.api.hap;
+    this.accessory.getService(Service.AccessoryInformation)!.updateCharacteristic(Characteristic.FirmwareRevision, version);
+    if (this.accessory.context.firmware !== version) {
+      this.accessory.context.firmware = version;
+      this.api.updatePlatformAccessories([this.accessory]);
+    }
   }
 
   /** Takes in what the Ajax account says about this detector: how it is, its battery, its temperature, what it is. */
