@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The default Ajax app version announced to Ajax is now 3.61, the latest on the App Store.
+
 ## [1.5.0] - 2026-11-29
 
 ### Added
