@@ -222,7 +222,7 @@ SIA only listens. To arm, disarm and switch to night mode from Apple Home, and t
 | `hubFirmware` | `true` | Read the firmware the hub and the detectors run from the account, once a day, and show it in HomeKit. It replaces `hub.firmware` and the `firmware` of `devices`, which are only shown until the first read succeeds, or when this option is off. Only used when the account is set. |
 | `liveUpdates` | `true` | Keep a connection open to the account to follow the detectors live. Only used when the account is set. Turn it off to read them only every `syncIntervalMinutes`. |
 | `deviceModel`, `deviceOs` | `Homebridge`, the host's OS and version | How the plugin is named in the list of sessions of the account. The OS is read from the machine, for example `Debian GNU/Linux bookworm 12.15 aarch64` or `macOS 27.0.1`. |
-| `clientVersion` | `3.60` | App version announced to Ajax. The default follows the latest release of the Ajax app on the App Store, checked daily and shipped with plugin updates. Raise it yourself if the log says Ajax no longer accepts the client. |
+| `clientVersion` | `3.61` | App version announced to Ajax. The default follows the latest release of the Ajax app on the App Store, checked daily and shipped with plugin updates. Raise it yourself if the log says Ajax no longer accepts the client. |
 
 A command that is refused (hub busy, malfunction to acknowledge, no permission) is logged with the reason and reported to HomeKit as a failure. The device id and session are kept in the Homebridge storage folder (`homebridge-ajax-sia-cloud.json`, readable by its owner only), so a restart does not open a new session.
 
