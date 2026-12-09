@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-09
+
 ### Changed
 
 - Ajax closes the live stream now and then and it opens again within seconds; the plugin now says so at information level instead of warning each time. It warns, once, only when Ajax stays out of reach for about half a minute (`Still cannot reach Ajax`). A call that ends with no reason from Ajax is said as such, instead of leaving `Ajax cloud unreachable: ` hanging on a colon.
@@ -156,7 +158,8 @@ First release.
   - The plugin names itself `Homebridge`, with the operating system it runs on (read from the machine, for example `Debian GNU/Linux bookworm 12.15 aarch64` or `macOS 27.0.1`), in the list of sessions of the Ajax account, and renames its session when that name changes.
 - `scripts/probe.mjs`, a read-only check of an Ajax account that ends its session when it exits.
 
-[Unreleased]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.2.0...v1.3.0
