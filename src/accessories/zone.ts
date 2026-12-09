@@ -3,6 +3,7 @@ import type { API, Characteristic, PlatformAccessory, Service, WithUUID } from '
 import type { AjaxModel, AlarmKind, ZoneState } from '../ajax/model.js';
 import type { CloudDevice } from '../cloud/ajax.js';
 import { displayFamily } from '../cloud/deviceTypes.js';
+import { hasFourNumbers, rememberFirmware } from './firmware.js';
 import type { DeviceConfig, ZoneType } from '../config.js';
 import { PLUGIN_VERSION } from '../settings.js';
 
@@ -53,6 +54,8 @@ export class ZoneAccessory {
   private resetTimer?: NodeJS.Timeout;
   /** What the Ajax account says about the detector, when the cloud connection is on. */
   private cloud?: CloudDevice;
+  /** The firmware last read from the Ajax account, when it is read at all. */
+  private firmware?: string;
   /** Motion is momentary: it clears on its own after a delay instead of waiting for a restore event. */
   private motionExpired = false;
 
@@ -65,15 +68,13 @@ export class ZoneAccessory {
     private readonly options: ZoneOptions = {},
   ) {
     const { Service, Characteristic } = api.hap;
+    this.firmware = options.firmware ? accessory.context.firmware : undefined;
 
     accessory.getService(Service.AccessoryInformation)!
       .setCharacteristic(Characteristic.Manufacturer, 'Ajax Systems')
-      .setCharacteristic(Characteristic.Model, device.model ?? DEFAULT_MODEL[device.type])
+      .setCharacteristic(Characteristic.Model, this.modelText())
       .setCharacteristic(Characteristic.SerialNumber, device.serial ?? `Device ${device.zone}`)
-      .setCharacteristic(
-        Characteristic.FirmwareRevision,
-        (options.firmware ? accessory.context.firmware : undefined) ?? device.firmware ?? PLUGIN_VERSION,
-      );
+      .setCharacteristic(Characteristic.FirmwareRevision, this.firmware ?? device.firmware ?? PLUGIN_VERSION);
 
     this.binding = this.bindingFor(device.type);
     this.service = accessory.services.find((existing) => existing.UUID === this.binding.service.UUID)
@@ -117,11 +118,24 @@ export class ZoneAccessory {
   /** The firmware the detector runs, as just read from the Ajax account. Remembered across restarts. */
   setFirmware(version: string): void {
     const { Service, Characteristic } = this.api.hap;
-    this.accessory.getService(Service.AccessoryInformation)!.updateCharacteristic(Characteristic.FirmwareRevision, version);
-    if (this.accessory.context.firmware !== version) {
-      this.accessory.context.firmware = version;
-      this.api.updatePlatformAccessories([this.accessory]);
+    this.firmware = version;
+    const details = this.accessory.getService(Service.AccessoryInformation)!;
+    details.updateCharacteristic(Characteristic.FirmwareRevision, version);
+    details.updateCharacteristic(Characteristic.Model, this.modelText());
+    rememberFirmware(this.api, this.accessory, version);
+  }
+
+  /**
+   * What HomeKit shows as the model: the one typed in the config, else what the Ajax account calls the detector.
+   * HomeKit shows only three numbers of the firmware, so a four-number version is also written after the model.
+   */
+  private modelText(): string {
+    if (this.device.model) {
+      return this.device.model;
     }
+    const family = this.cloud?.family;
+    const base = family ? displayFamily(family) : DEFAULT_MODEL[this.device.type];
+    return this.firmware && hasFourNumbers(this.firmware) ? `${base} (${this.firmware})` : base;
   }
 
   /** Takes in what the Ajax account says about this detector: how it is, its battery, its temperature, what it is. */
@@ -130,9 +144,7 @@ export class ZoneAccessory {
     this.cloud = info;
 
     const details = this.accessory.getService(Service.AccessoryInformation)!;
-    if (!this.device.model && info.family) {
-      details.setCharacteristic(Characteristic.Model, displayFamily(info.family));
-    }
+    details.updateCharacteristic(Characteristic.Model, this.modelText());
     if (!this.device.serial && info.id) {
       details.setCharacteristic(Characteristic.SerialNumber, info.id);
     }

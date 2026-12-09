@@ -1,6 +1,7 @@
 import type { API, PlatformAccessory, Service } from 'homebridge';
 
 import type { AjaxModel, ArmState, HubState } from '../ajax/model.js';
+import { rememberFirmware } from './firmware.js';
 import type { AccessoryInfo } from '../config.js';
 import { PLUGIN_VERSION } from '../settings.js';
 
@@ -86,10 +87,7 @@ export class HubAccessory {
   /** The firmware the hub runs, as just read from the Ajax account. Remembered across restarts. */
   setFirmware(version: string): void {
     this.information.updateCharacteristic(this.api.hap.Characteristic.FirmwareRevision, version);
-    if (this.accessory.context.firmware !== version) {
-      this.accessory.context.firmware = version;
-      this.api.updatePlatformAccessories([this.accessory]);
-    }
+    rememberFirmware(this.api, this.accessory, version);
   }
 
   dispose(): void {

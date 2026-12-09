@@ -150,7 +150,7 @@ Beware that tripping an armed detector makes the sirens sound.
 
 ### What HomeKit shows about each accessory
 
-The accessory page in Home lists a manufacturer, model, serial number and "internal program" (the firmware). By default the plugin shows `Ajax Systems`, a generic model, `Device <zone>` as serial number, and **its own version** as firmware. Set `model`, `serial` and `firmware` to what the Ajax app shows (the **device ID** at the bottom of the detector page makes a good serial number) to make them meaningful. With the Ajax account connected, the firmware is read for you (`hubFirmware`), so there is nothing to type. HomeKit keeps only three numbers of a firmware version, so `5.59.3.3` appears as `5.59.3`.
+The accessory page in Home lists a manufacturer, model, serial number and "internal program" (the firmware). By default the plugin shows `Ajax Systems`, a generic model, `Device <zone>` as serial number, and **its own version** as firmware. Set `model`, `serial` and `firmware` to what the Ajax app shows (the **device ID** at the bottom of the detector page makes a good serial number) to make them meaningful. With the Ajax account connected, the firmware is read for you (`hubFirmware`), so there is nothing to type; a version with four numbers is also written after the model, as in `Motion Protect Plus (5.59.3.3)`, since HomeKit cuts it to three. HomeKit keeps only three numbers of a firmware version, so `5.59.3.3` appears as `5.59.3`.
 
 ## HomeKit mapping
 

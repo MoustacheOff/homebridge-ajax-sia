@@ -251,7 +251,7 @@ describe('ZoneAccessory with what the Ajax account says', () => {
     ...extra,
   });
 
-  function sensor(device: Partial<DeviceConfig> = {}, options: { temperature?: boolean } = { temperature: true }) {
+  function sensor(device: Partial<DeviceConfig> = {}, options: { temperature?: boolean; firmware?: boolean } = { temperature: true }) {
     const { api, FakeAccessory } = createApi();
     const model = new AjaxModel();
     const accessory = new FakeAccessory('Salon', hap.uuid.generate('zone3')) as unknown as PlatformAccessory<ZoneContext>;
@@ -275,6 +275,50 @@ describe('ZoneAccessory with what the Ajax account says', () => {
 
     zone.applyCloud(info({ batteryPercent: undefined, temperature: undefined }));
     expect(update).toHaveBeenCalledTimes(2);
+  });
+
+  describe('the firmware read from the account', () => {
+    const shown = (read: ReturnType<typeof sensor>['read'], characteristic: CharacteristicRef) =>
+      read(Service.AccessoryInformation, characteristic);
+
+    it('is written after the model when it has four numbers, which HomeKit alone would cut to three', () => {
+      const { zone, read, accessory } = sensor({}, { temperature: true, firmware: true });
+      zone.applyCloud(info());
+      zone.setFirmware('5.59.3.3');
+      expect(shown(read, Characteristic.FirmwareRevision)).toBe('5.59.3.3');
+      expect(shown(read, Characteristic.Model)).toBe('Motion Protect Plus (5.59.3.3)');
+      expect(accessory.context.firmware).toBe('5.59.3.3');
+
+      // A later look at the account does not drop it.
+      zone.applyCloud(info({ batteryPercent: 80 }));
+      expect(shown(read, Characteristic.Model)).toBe('Motion Protect Plus (5.59.3.3)');
+    });
+
+    it('leaves the model alone when the version has three numbers', () => {
+      const { zone, read } = sensor({}, { temperature: true, firmware: true });
+      zone.applyCloud(info());
+      zone.setFirmware('2.45.118');
+      expect(shown(read, Characteristic.Model)).toBe('Motion Protect Plus');
+    });
+
+    it('leaves the model the user typed alone', () => {
+      const { zone, read } = sensor({ model: 'MotionProtect Plus' }, { temperature: true, firmware: true });
+      zone.applyCloud(info());
+      zone.setFirmware('5.59.3.3');
+      expect(shown(read, Characteristic.Model)).toBe('MotionProtect Plus');
+      expect(shown(read, Characteristic.FirmwareRevision)).toBe('5.59.3.3');
+    });
+
+    it('is shown again after a restart, before it is read again', () => {
+      const first = sensor({}, { temperature: true, firmware: true });
+      first.zone.setFirmware('5.59.3.3');
+      const { api, FakeAccessory } = createApi();
+      const accessory = new FakeAccessory('Salon', hap.uuid.generate('zone3')) as unknown as PlatformAccessory<ZoneContext>;
+      accessory.context = first.accessory.context;
+      const typed = { zone: 3, name: 'Salon', type: 'motion', firmware: '1.0.0' } as const;
+      new ZoneAccessory(api, accessory, typed, new AjaxModel(), 30, { firmware: true });
+      expect(accessory.getService(Service.AccessoryInformation)!.getCharacteristic(Characteristic.FirmwareRevision).value).toBe('5.59.3.3');
+    });
   });
 
   it('is not at fault until the account says so', () => {

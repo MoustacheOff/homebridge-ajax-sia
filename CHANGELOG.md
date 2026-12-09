@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - A message the plugin rejects (wrong account, wrong key, clock too far off, oversized) is warned about once, then at most once an hour for the same reason, with the number of messages held back; they all stay in the debug log. A hub that resends every rejected message no longer fills the Homebridge log. The `Unknown account` message now tells which account the plugin expects.
+- A detector whose firmware has four numbers (`5.59.3.3`) also shows it after its model in HomeKit, as in `Motion Protect Plus (5.59.3.3)`, because Apple Home only shows three of them (`5.59.3`). A model typed under `devices` is left as it is.
 
 ## [1.5.0] - 2026-11-29
 
