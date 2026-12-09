@@ -57,7 +57,7 @@ export class SiaReceiver {
     }
 
     if (frame.account && frame.account !== this.options.account) {
-      return { reply: this.nak(now), problem: `Unknown account ${frame.account}` };
+      return { reply: this.nak(now), problem: this.unknownAccount(frame.account) };
     }
 
     const content = this.unwrap(frame);
@@ -77,7 +77,7 @@ export class SiaReceiver {
     }
 
     if (block.account && block.account !== this.options.account) {
-      return { reply: this.nak(now), problem: `Unknown account ${block.account}` };
+      return { reply: this.nak(now), problem: this.unknownAccount(block.account) };
     }
 
     const { maxTimeSkewSeconds } = this.options;
@@ -145,6 +145,10 @@ export class SiaReceiver {
       return buildFrame(header + encryptBody(`]${formatTimestamp(now)}`, this.options.key));
     }
     return buildFrame(`${header}]`);
+  }
+
+  private unknownAccount(account: string): string {
+    return `Unknown account ${account}: this plugin expects ${this.options.account}, the "Object number" of the hub`;
   }
 
   private nak(now: Date): string {

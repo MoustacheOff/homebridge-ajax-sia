@@ -43,6 +43,7 @@ describe('SiaReceiver (plain)', () => {
     const { reply, problem } = plain.receive(unframe(hubMessage({ account: 'FFFF', data: 'Nri1/CL501' })), NOW);
     expect(verdict(reply)).toBe('NAK');
     expect(problem).toMatch(/Unknown account FFFF/);
+    expect(problem).toContain(`expects ${ACCOUNT}`);
   });
 
   it('answers DUH to a protocol it does not speak', () => {

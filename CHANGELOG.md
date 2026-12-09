@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- A message the plugin rejects (wrong account, wrong key, clock too far off, oversized) is warned about once, then at most once an hour for the same reason, with the number of messages held back; they all stay in the debug log. A hub that resends every rejected message no longer fills the Homebridge log. The `Unknown account` message now tells which account the plugin expects.
+
 ## [1.5.0] - 2026-11-29
 
 ### Added

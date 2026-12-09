@@ -248,13 +248,15 @@ Run Homebridge in debug mode (`homebridge -D`) to see every message the hub send
 | `Encrypted message received but no encryptionKey is configured` | The opposite. |
 | `Decryption failed (wrong key?)` | Different keys, or the wrong `encryptionKeyFormat`. |
 | `Timestamp off by ...` | The hub and Homebridge clocks differ. Check NTP on both, or raise `maxTimeSkewSeconds`. |
-| `Unknown account` | `accountId` does not match the object number on the hub. |
+| `Unknown account` | `accountId` does not match the object number on the hub; the message says which one the plugin expects. |
 | `Unsupported protocol ADM-CID` | Select `SIA-DCS` on the hub. |
 | `Zone N reported ... but is not configured` | A detector you have not declared fired; add it to `devices`. |
 | `Ajax no longer accepts this client version` | Ajax retired the announced app version: raise `clientVersion`. |
 | `Calls to Ajax are stopped to protect your account` | Wrong credentials, locked account or missing two-factor secret. Fix it and restart Homebridge. |
 | `Ajax refused "...": hub busy` (or similar) | The hub was in the middle of another transition. Try again. |
 | A state is wrong in HomeKit | The state changed while Homebridge was not listening. It corrects itself at the next arming event or state read. |
+
+The plugin warns about a rejected message once, then at most once an hour for the same reason, and says how many it held back. Every one of them is still in the debug log.
 
 ### Reporting problems
 

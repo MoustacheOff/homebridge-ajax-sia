@@ -3,6 +3,7 @@ import { createSocket, type Socket as UdpSocket } from 'node:dgram';
 import { createServer, type Server as TcpServer, type Socket } from 'node:net';
 
 import type { Message, SiaReceiver } from './receiver.js';
+import { WarningThrottle } from './throttle.js';
 
 export type Protocol = 'tcp' | 'udp' | 'both';
 
@@ -35,6 +36,7 @@ export class SiaServer extends EventEmitter<ServerEvents> {
   private tcp?: TcpServer;
   private udp?: UdpSocket;
   private readonly sockets = new Set<Socket>();
+  private readonly throttle = new WarningThrottle();
 
   constructor(
     private readonly options: ServerOptions,
@@ -149,7 +151,7 @@ export class SiaServer extends EventEmitter<ServerEvents> {
         }
       }
       if (buffer.length > MAX_BUFFERED_CHARS) {
-        this.log.warn(`Dropping connection from ${remote}: oversized message`);
+        this.warn(`Dropping connection from ${remote}: oversized message`);
         socket.destroy();
       }
     });
@@ -160,6 +162,16 @@ export class SiaServer extends EventEmitter<ServerEvents> {
     });
   }
 
+  /** A warning the first time, then rarely (see {@link WarningThrottle}); in between it is only in the debug log. */
+  private warn(text: string): void {
+    const shown = this.throttle.check(text, text);
+    if (shown) {
+      this.log.warn(shown);
+    } else {
+      this.log.debug(text);
+    }
+  }
+
   /** Runs one message through the receiver, publishes it, and returns the reply to send. */
   private handle(line: string, remote: string | undefined): string | null {
     if (line.length === 0) {
@@ -168,7 +180,7 @@ export class SiaServer extends EventEmitter<ServerEvents> {
     this.log.debug(`<- ${remote} ${JSON.stringify(line)}`);
     const { reply, message, problem } = this.receiver.receive(line);
     if (problem) {
-      this.log.warn(`Rejected message from ${remote}: ${problem}`);
+      this.warn(`Rejected message from ${remote}: ${problem}`);
     }
     if (message) {
       this.emit('message', message);

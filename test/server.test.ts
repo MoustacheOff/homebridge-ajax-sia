@@ -120,6 +120,24 @@ describe('SiaServer over TCP', () => {
   });
 });
 
+describe('SiaServer rejecting messages', () => {
+  it('warns about the same rejection once, and says the rest in the debug log only', async () => {
+    const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const receiver = new SiaReceiver({ account: ACCOUNT, maxTimeSkewSeconds: 0 });
+    server = new SiaServer({ port: 0, host: '127.0.0.1', protocol: 'tcp', allowedAddresses: [] }, receiver, log);
+    await server.start();
+    socket = await connectTo(server.tcpPort!);
+
+    const wrongAccount = hubMessage({ account: 'FFFF' });
+    for (let i = 0; i < 5; i++) {
+      socket.write(wrongAccount);
+    }
+    await vi.waitFor(() => expect(log.debug.mock.calls.filter(([line]) => String(line).startsWith('Rejected message'))).toHaveLength(4));
+    expect(log.warn).toHaveBeenCalledTimes(1);
+    expect(String(log.warn.mock.calls[0]![0])).toContain(`expects ${ACCOUNT}`);
+  });
+});
+
 describe('SiaServer over UDP', () => {
   it('acknowledges a datagram', async () => {
     const receiver = new SiaReceiver({ account: ACCOUNT, maxTimeSkewSeconds: 0 });
