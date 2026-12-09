@@ -293,6 +293,16 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
     // The firmware of the hub comes from another connection of the Ajax app. It changes rarely: read it once, then daily.
     let firmwareWarned = false;
     let firmwareTimer: NodeJS.Timeout | undefined;
+    // What the daily read found, as it was last told: the log only repeats it when something changed.
+    const firmwareTold = new Map<string, string>();
+    const tell = (topic: string, found: string, text: string): void => {
+      if (firmwareTold.get(topic) === found) {
+        this.log.debug(text);
+      } else {
+        firmwareTold.set(topic, found);
+        this.log.info(text);
+      }
+    };
     const readFirmware = async (): Promise<void> => {
       if (stopped || !settings.hubFirmware) {
         return;
@@ -318,14 +328,15 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
           return;
         }
         this.deviceFirmwares = read.devices;
-        const updated = this.zones.filter((zone) => this.applyFirmware(zone)).length;
-        if (updated > 0) {
-          this.log.info(`Read the firmware of ${updated} of your detectors from your Ajax account`);
+        const known = this.zones.filter((zone) => this.applyFirmware(zone));
+        if (known.length > 0) {
+          const versions = known.map((zone) => `${zone.zone}=${this.deviceFirmwares.get(zone.cloudId!)}`).join(' ');
+          tell('detectors', versions, `Read the firmware of ${known.length} of your detectors from your Ajax account`);
         }
         const version = read.hubs.get(hubId.toUpperCase()) ?? (read.hubs.size === 1 ? [...read.hubs.values()][0] : undefined);
         if (version) {
           this.hub?.setFirmware(version);
-          this.log.info(`The hub runs firmware ${version}`);
+          tell('hub', version, `The hub runs firmware ${version}`);
         } else if (!firmwareWarned) {
           firmwareWarned = true;
           this.log.warn('Ajax did not tell which firmware the hub runs; HomeKit keeps the version it shows');

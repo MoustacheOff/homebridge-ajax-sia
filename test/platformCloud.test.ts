@@ -493,6 +493,24 @@ describe('AjaxSiaPlatform showing the firmware of the hub', () => {
     expect(current()).toBeDefined();
   });
 
+  it('says what it read once, and again only when it changes, at the next daily read', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval'] });
+    try {
+      const port = await hts.start();
+      const { messages } = await launch({ hubFirmware: true, htsQuietMs: 50, htsHost: `tcp://127.0.0.1:${port}` });
+      const told = () => messages.info.filter((line) => line.includes('The hub runs firmware')).length;
+      await vi.waitFor(() => expect(told()).toBe(1));
+
+      vi.advanceTimersByTime(24 * 60 * 60_000);
+      await vi.waitFor(() => expect(hts.seen.filter((message) => message.type === 0x11)).toHaveLength(2));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(told()).toBe(1);
+      expect(messages.debug.some((line) => line.includes('The hub runs firmware 2.43.121'))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('replaces a firmware typed in the config with the one the hub runs', async () => {
     const port = await hts.start();
     const { registered } = await launch(
