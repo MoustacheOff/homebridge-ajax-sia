@@ -3,7 +3,7 @@ import type { API, Characteristic, PlatformAccessory, Service, WithUUID } from '
 import type { AjaxModel, AlarmKind, ZoneState } from '../ajax/model.js';
 import type { CloudDevice } from '../cloud/ajax.js';
 import { displayFamily } from '../cloud/deviceTypes.js';
-import { hasFourNumbers, rememberFirmware } from './firmware.js';
+import { rememberFirmware } from './firmware.js';
 import type { DeviceConfig, ZoneType } from '../config.js';
 import { PLUGIN_VERSION } from '../settings.js';
 
@@ -121,21 +121,13 @@ export class ZoneAccessory {
     this.firmware = version;
     const details = this.accessory.getService(Service.AccessoryInformation)!;
     details.updateCharacteristic(Characteristic.FirmwareRevision, version);
-    details.updateCharacteristic(Characteristic.Model, this.modelText());
     rememberFirmware(this.api, this.accessory, version);
   }
 
-  /**
-   * What HomeKit shows as the model: the one typed in the config, else what the Ajax account calls the detector.
-   * HomeKit shows only three numbers of the firmware, so a four-number version is also written after the model.
-   */
+  /** What HomeKit shows as the model: the one typed in the config, else the product name Ajax gives the detector. */
   private modelText(): string {
-    if (this.device.model) {
-      return this.device.model;
-    }
     const family = this.cloud?.family;
-    const base = family ? displayFamily(family) : DEFAULT_MODEL[this.device.type];
-    return this.firmware && hasFourNumbers(this.firmware) ? `${base} (${this.firmware})` : base;
+    return this.device.model ?? (family ? displayFamily(family) : DEFAULT_MODEL[this.device.type]);
   }
 
   /** Takes in what the Ajax account says about this detector: how it is, its battery, its temperature, what it is. */
@@ -144,7 +136,9 @@ export class ZoneAccessory {
     this.cloud = info;
 
     const details = this.accessory.getService(Service.AccessoryInformation)!;
-    details.updateCharacteristic(Characteristic.Model, this.modelText());
+    const model = this.modelText();
+    const modelChanged = details.getCharacteristic(Characteristic.Model).value !== model;
+    details.updateCharacteristic(Characteristic.Model, model);
     if (!this.device.serial && info.id) {
       details.setCharacteristic(Characteristic.SerialNumber, info.id);
     }
@@ -152,8 +146,8 @@ export class ZoneAccessory {
     const before = this.accessory.services.length;
     this.syncBattery(info);
     this.syncTemperature(info);
-    if (this.accessory.services.length !== before) {
-      // Homebridge only writes its cache now and then: have it keep the services that came or went.
+    if (modelChanged || this.accessory.services.length !== before) {
+      // Homebridge only writes its cache now and then: have it keep the model and the services that came or went.
       this.api.updatePlatformAccessories([this.accessory]);
     }
     this.render();

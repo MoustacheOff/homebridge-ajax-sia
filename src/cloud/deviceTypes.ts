@@ -67,9 +67,33 @@ const FAMILIES = new Map<number, string>(
 
 export const familyName = (type: number): string | undefined => FAMILIES.get(type);
 
-/** `motion_protect_plus_fibra` -> `Motion Protect Plus Fibra`. */
-export const displayFamily = (family: string): string =>
-  family.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+/** How Ajax writes the first words of a product name: its own compounds, with its own capitals. Longest first. */
+const STEMS: [string, string][] = [
+  ['motion_protect', 'MotionProtect'], ['door_protect', 'DoorProtect'], ['combi_protect', 'CombiProtect'],
+  ['glass_protect', 'GlassProtect'], ['fire_protect', 'FireProtect'], ['leak_protect', 'LeaksProtect'],
+  ['seismo_protect', 'SeismoProtect'], ['line_protect', 'LineProtect'], ['motion_cam', 'MotionCam'],
+  ['space_control', 'SpaceControl'], ['street_siren', 'StreetSiren'], ['home_siren', 'HomeSiren'],
+  ['double_button', 'DoubleButton'], ['life_quality', 'LifeQuality'], ['wall_switch', 'WallSwitch'],
+  ['light_switch', 'LightSwitch'], ['water_stop', 'WaterStop'], ['multi_transmitter', 'MultiTransmitter'],
+  ['range_extender', 'ReX'], ['keyboard', 'KeyPad'], ['keypad', 'KeyPad'],
+];
+
+/** The words after the stem that Ajax does not write as a plain capitalised word. */
+const WORDS: Record<string, string> = {
+  phod: 'PhOD', two: '2', '4g': '(4G)', g3: 'G3', s: 'S', ac: 'AC', co: 'CO', lte: 'LTE', ul: 'UL', touchscreen: 'TouchScreen',
+};
+
+/**
+ * The name Ajax gives the product, as the Ajax app shows it, from the family the account reports:
+ * `motion_cam_phod` is `MotionCam PhOD`, `hub_two_4g` is `Hub 2 (4G)`. A family this does not know is still
+ * written as readable words, one capital each.
+ */
+export function displayFamily(family: string): string {
+  const stem = STEMS.find(([prefix]) => family === prefix || family.startsWith(`${prefix}_`));
+  const rest = (stem ? family.slice(stem[0].length) : family).split('_').filter(Boolean);
+  const words = rest.map((word) => WORDS[word] ?? word.charAt(0).toUpperCase() + word.slice(1));
+  return [...(stem ? [stem[1]] : []), ...words].join(' ').replace(/\bDouble Deck\b/, 'DoubleDeck');
+}
 
 const KINDS: [RegExp, ZoneType][] = [
   [/^(motion_|combi_protect|dual_curtain)/, 'motion'],

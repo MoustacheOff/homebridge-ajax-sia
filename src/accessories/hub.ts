@@ -38,7 +38,7 @@ export class HubAccessory {
     private readonly accessory: PlatformAccessory<HubContext>,
     model: AjaxModel,
     private readonly commander?: Commander,
-    info: AccessoryInfo = {},
+    private readonly info: AccessoryInfo = {},
   ) {
     const { Service, Characteristic, Perms } = api.hap;
 
@@ -82,6 +82,16 @@ export class HubAccessory {
       accessory.context.arm = model.snapshot();
       this.render();
     });
+  }
+
+  /** The name Ajax gives this hub, as the Ajax account says it, unless a model was typed in the config. */
+  setModel(model: string): void {
+    const { Characteristic } = this.api.hap;
+    if (this.info.model || this.information.getCharacteristic(Characteristic.Model).value === model) {
+      return;
+    }
+    this.information.updateCharacteristic(Characteristic.Model, model);
+    this.api.updatePlatformAccessories([this.accessory]);
   }
 
   /** The firmware the hub runs, as just read from the Ajax account. Remembered across restarts. */

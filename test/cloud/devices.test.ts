@@ -166,7 +166,43 @@ describe('device families', () => {
     expect(sensorKind(family)).toBe(kind);
   });
 
-  it('writes a family the way a person would', () => {
-    expect(displayFamily('motion_protect_plus_fibra')).toBe('Motion Protect Plus Fibra');
+  it.each([
+    // The devices of the user's own installation, as the Ajax app names them.
+    ['motion_protect_plus', 'MotionProtect Plus'],
+    ['door_protect_plus', 'DoorProtect Plus'],
+    ['motion_cam_phod', 'MotionCam PhOD'],
+    ['street_siren', 'StreetSiren'],
+    ['space_control', 'SpaceControl'],
+    ['hub_two_4g', 'Hub 2 (4G)'],
+    // The rest of the range, written the way Ajax writes it.
+    ['home_siren', 'HomeSiren'],
+    ['street_siren_double_deck', 'StreetSiren DoubleDeck'],
+    ['motion_protect', 'MotionProtect'],
+    ['motion_protect_plus_fibra', 'MotionProtect Plus Fibra'],
+    ['motion_protect_s_plus', 'MotionProtect S Plus'],
+    ['motion_protect_outdoor', 'MotionProtect Outdoor'],
+    ['motion_cam_outdoor_phod', 'MotionCam Outdoor PhOD'],
+    ['combi_protect', 'CombiProtect'],
+    ['glass_protect', 'GlassProtect'],
+    ['fire_protect_plus', 'FireProtect Plus'],
+    ['fire_protect_two_plus', 'FireProtect 2 Plus'],
+    ['leak_protect', 'LeaksProtect'],
+    ['life_quality', 'LifeQuality'],
+    ['double_button', 'DoubleButton'],
+    ['multi_transmitter_fibra', 'MultiTransmitter Fibra'],
+    ['wall_switch', 'WallSwitch'],
+    ['keyboard', 'KeyPad'],
+    ['keypad_plus', 'KeyPad Plus'],
+    ['keypad_touchscreen', 'KeyPad TouchScreen'],
+    ['range_extender_2', 'ReX 2'],
+    ['hub_two', 'Hub 2'],
+    ['hub_two_plus', 'Hub 2 Plus'],
+    ['hub_plus', 'Hub Plus'],
+    ['hub_hybrid_4g', 'Hub Hybrid (4G)'],
+    ['transmitter', 'Transmitter'],
+    // A family this does not know is still readable.
+    ['some_new_device', 'Some New Device'],
+  ])('writes %s as %s, the name of the product', (family, name) => {
+    expect(displayFamily(family)).toBe(name);
   });
 });

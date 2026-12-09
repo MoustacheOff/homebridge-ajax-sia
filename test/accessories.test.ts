@@ -281,31 +281,34 @@ describe('ZoneAccessory with what the Ajax account says', () => {
     const shown = (read: ReturnType<typeof sensor>['read'], characteristic: CharacteristicRef) =>
       read(Service.AccessoryInformation, characteristic);
 
-    it('is written after the model when it has four numbers, which HomeKit alone would cut to three', () => {
+    it('is shown as the firmware, and never written into the model', () => {
       const { zone, read, accessory } = sensor({}, { temperature: true, firmware: true });
       zone.applyCloud(info());
       zone.setFirmware('5.59.3.3');
       expect(shown(read, Characteristic.FirmwareRevision)).toBe('5.59.3.3');
-      expect(shown(read, Characteristic.Model)).toBe('Motion Protect Plus (5.59.3.3)');
+      expect(shown(read, Characteristic.Model)).toBe('MotionProtect Plus');
       expect(accessory.context.firmware).toBe('5.59.3.3');
 
-      // A later look at the account does not drop it.
+      // A later look at the account changes nothing of it.
       zone.applyCloud(info({ batteryPercent: 80 }));
-      expect(shown(read, Characteristic.Model)).toBe('Motion Protect Plus (5.59.3.3)');
+      expect(shown(read, Characteristic.Model)).toBe('MotionProtect Plus');
     });
 
-    it('leaves the model alone when the version has three numbers', () => {
-      const { zone, read } = sensor({}, { temperature: true, firmware: true });
+    it('has Homebridge keep the product name once the account has told it', () => {
+      const { zone, accessory, api } = sensor({}, { temperature: true, firmware: true });
+      const update = vi.mocked(api.updatePlatformAccessories);
       zone.applyCloud(info());
-      zone.setFirmware('2.45.118');
-      expect(shown(read, Characteristic.Model)).toBe('Motion Protect Plus');
+      expect(update).toHaveBeenCalledWith([accessory]);
+      update.mockClear();
+      zone.applyCloud(info({ batteryPercent: 80 }));
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('leaves the model the user typed alone', () => {
-      const { zone, read } = sensor({ model: 'MotionProtect Plus' }, { temperature: true, firmware: true });
+      const { zone, read } = sensor({ model: 'My model' }, { temperature: true, firmware: true });
       zone.applyCloud(info());
       zone.setFirmware('5.59.3.3');
-      expect(shown(read, Characteristic.Model)).toBe('MotionProtect Plus');
+      expect(shown(read, Characteristic.Model)).toBe('My model');
       expect(shown(read, Characteristic.FirmwareRevision)).toBe('5.59.3.3');
     });
 
@@ -398,13 +401,41 @@ describe('ZoneAccessory with what the Ajax account says', () => {
   it('shows what the detector really is, unless the user said otherwise', () => {
     const plain = sensor();
     plain.zone.applyCloud(info());
-    expect(value(plain.accessory, Service.AccessoryInformation, Characteristic.Model)).toBe('Motion Protect Plus');
+    expect(value(plain.accessory, Service.AccessoryInformation, Characteristic.Model)).toBe('MotionProtect Plus');
     expect(value(plain.accessory, Service.AccessoryInformation, Characteristic.SerialNumber)).toBe('30E2CDA8');
 
     const custom = sensor({ model: 'My model', serial: 'MY-1' });
     custom.zone.applyCloud(info());
     expect(value(custom.accessory, Service.AccessoryInformation, Characteristic.Model)).toBe('My model');
     expect(value(custom.accessory, Service.AccessoryInformation, Characteristic.SerialNumber)).toBe('MY-1');
+  });
+});
+
+describe('HubAccessory model', () => {
+  const modelOf = (accessory: PlatformAccessory) =>
+    accessory.getService(Service.AccessoryInformation)!.getCharacteristic(Characteristic.Model).value;
+  const build = (info = {}) => {
+    const { api, FakeAccessory } = createApi();
+    const accessory = new FakeAccessory('Ajax', hap.uuid.generate('hub')) as unknown as PlatformAccessory<HubContext>;
+    accessory.context = { accountId: 'AB12' };
+    const hub = new HubAccessory(api, accessory, new AjaxModel(), undefined, info);
+    return { hub, accessory, api };
+  };
+
+  it('takes the name Ajax gives the hub, and has Homebridge keep it', () => {
+    const { hub, accessory, api } = build();
+    expect(modelOf(accessory)).toBe('Hub');
+    hub.setModel('Hub 2 (4G)');
+    expect(modelOf(accessory)).toBe('Hub 2 (4G)');
+    expect(api.updatePlatformAccessories).toHaveBeenCalledTimes(1);
+    hub.setModel('Hub 2 (4G)');
+    expect(api.updatePlatformAccessories).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the model typed in the config', () => {
+    const { hub, accessory } = build({ model: 'My hub' });
+    hub.setModel('Hub 2 (4G)');
+    expect(modelOf(accessory)).toBe('My hub');
   });
 });
 

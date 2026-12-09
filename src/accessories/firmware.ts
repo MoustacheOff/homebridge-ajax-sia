@@ -10,6 +10,3 @@ export function rememberFirmware(api: API, accessory: PlatformAccessory<Firmware
     api.updatePlatformAccessories([accessory]);
   }
 }
-
-/** HomeKit shows three numbers of a firmware version; Ajax's detectors have four. */
-export const hasFourNumbers = (version: string): boolean => version.split('.').length > 3;

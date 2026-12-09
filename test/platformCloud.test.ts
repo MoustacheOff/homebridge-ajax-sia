@@ -259,6 +259,11 @@ describe('AjaxSiaPlatform with the devices of the Ajax account', () => {
     expect(named(registered).sort()).toEqual(['Ajax', 'DoorProtect Plus', 'MotionProtect Plus 2', 'MotionProtect Plus 3', 'StreetSiren']);
     expect(messages.info.some((line) => line.includes('Found MotionProtect Plus (zone 2)'))).toBe(true);
     expect(messages.info).toContain('Read 6 devices from your Ajax account (3 detectors, 1 sirens and keyfobs)');
+    // What Ajax calls them, not the name of the family written word by word.
+    const modelOf = (name: string) => registered.find((accessory) => accessory.displayName === name)!
+      .getService(Service.AccessoryInformation)!.getCharacteristic(Characteristic.Model).value;
+    expect(modelOf('Ajax')).toBe('Hub 2 (4G)');
+    expect(modelOf('DoorProtect Plus')).toBe('DoorProtect Plus');
   });
 
   it('shows a siren for its battery, tamper and connection, as a contact sensor that always reads closed', async () => {

@@ -6,7 +6,7 @@ import { AjaxModel, isZoneCode } from './ajax/model.js';
 import { AjaxCloud, CloudError, sha256, type CloudDevice, type FailureReason } from './cloud/ajax.js';
 import { CloudController } from './cloud/controller.js';
 import { LiveDevices } from './cloud/live.js';
-import { sensorKind } from './cloud/deviceTypes.js';
+import { displayFamily, sensorKind } from './cloud/deviceTypes.js';
 import { GrpcChannel } from './cloud/grpc.js';
 import { readFirmwares } from './cloud/hts.js';
 import { CloudStore } from './cloud/store.js';
@@ -466,6 +466,10 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
       const others = kinds.filter((kind) => kind && STATUS_TYPES.includes(kind)).length;
       const extra = others > 0 ? `, ${others} sirens and keyfobs` : '';
       this.log.info(`Read ${devices.length} devices from your Ajax account (${detectors} detectors${extra})`);
+    }
+    const hub = devices.find((device) => device.family === 'hub' || device.family?.startsWith('hub_'));
+    if (hub?.family) {
+      this.hub?.setModel(displayFamily(hub.family));
     }
     const listed = new Set<number>();
     const names = new Map<string, number>();

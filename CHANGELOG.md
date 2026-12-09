@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- The model HomeKit shows for a detector now is the name Ajax gives the product, as the Ajax app writes it (`MotionProtect Plus`, `DoorProtect Plus`, `MotionCam PhOD`, `StreetSiren`, `SpaceControl`), instead of the family written word by word (`Motion Cam Phod`). The hub takes its name from the account too (`Hub 2 (4G)`), unless a model is typed under `hub`.
+- The firmware is no longer written in parentheses after the model, as 1.6.0 did: HomeKit shows three numbers of it, as before.
+
 ## [1.6.0] - 2026-12-09
 
 ### Changed
