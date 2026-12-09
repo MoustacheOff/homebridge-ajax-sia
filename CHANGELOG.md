@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-09
+
 ### Fixed
 
 - The model HomeKit shows for a detector now is the name Ajax gives the product, as the Ajax app writes it (`MotionProtect Plus`, `DoorProtect Plus`, `MotionCam PhOD`, `StreetSiren`, `SpaceControl`), instead of the family written word by word (`Motion Cam Phod`). The hub takes its name from the account too (`Hub 2 (4G)`), unless a model is typed under `hub`.
@@ -163,7 +165,8 @@ First release.
   - The plugin names itself `Homebridge`, with the operating system it runs on (read from the machine, for example `Debian GNU/Linux bookworm 12.15 aarch64` or `macOS 27.0.1`), in the list of sessions of the Ajax account, and renames its session when that name changes.
 - `scripts/probe.mjs`, a read-only check of an Ajax account that ends its session when it exits.
 
-[Unreleased]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/MoustacheOff/homebridge-ajax-sia/compare/v1.3.0...v1.4.0
