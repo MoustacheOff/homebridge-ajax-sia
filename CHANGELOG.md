@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Ajax closes the live stream now and then and it opens again within seconds; the plugin now says so at information level instead of warning each time. It warns, once, only when Ajax stays out of reach for about half a minute (`Still cannot reach Ajax`). A call that ends with no reason from Ajax is said as such, instead of leaving `Ajax cloud unreachable: ` hanging on a colon.
 - A message the plugin rejects (wrong account, wrong key, clock too far off, oversized) is warned about once, then at most once an hour for the same reason, with the number of messages held back; they all stay in the debug log. A hub that resends every rejected message no longer fills the Homebridge log. The `Unknown account` message now tells which account the plugin expects.
 - A detector whose firmware has four numbers (`5.59.3.3`) also shows it after its model in HomeKit, as in `Motion Protect Plus (5.59.3.3)`, because Apple Home only shows three of them (`5.59.3`). A model typed under `devices` is left as it is.
 - The daily read of the firmware versions says what it found only the first time, and again when a version changes; the rest goes to the debug log.

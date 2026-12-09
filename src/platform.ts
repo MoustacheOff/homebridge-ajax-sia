@@ -246,6 +246,7 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
     // The stream the Ajax app keeps open: batteries, tamper and offline detectors show as they change, without
     // waiting for the next read. The read below stays as the safety net while the stream is down.
     let wasDown = false;
+    let retriesFailed = 0;
     const live = settings.liveUpdates
       ? new LiveDevices(
         (listener) => attempt(async () => {
@@ -258,16 +259,25 @@ export class AjaxSiaPlatform implements DynamicPlatformPlugin {
           up: () => {
             this.log.info(wasDown ? 'The live link to Ajax is back' : 'Following the devices of your Ajax account live');
             wasDown = false;
+            retriesFailed = 0;
           },
           down: (error, retryInMs) => {
             wasDown = true;
             if (!stopped) {
               const why = error ? describe(error) : 'Ajax closed the stream';
-              this.log.warn(`Lost the live link to Ajax (${why}). Trying again in ${Math.round(retryInMs / 1000)} s`);
+              // Ajax closes the stream now and then and it opens again within seconds: that is not worth a warning.
+              this.log.info(`Lost the live link to Ajax (${why}). Trying again in ${Math.round(retryInMs / 1000)} s`);
             }
           },
           fatal: (error) => stopped !== undefined || protect(error),
-          retryFailed: (error) => this.log.debug(`Live link to Ajax: ${describe(error)}`),
+          retryFailed: (error) => {
+            // The third failed try is about half a minute without Ajax: that is worth a warning, once per outage.
+            if (++retriesFailed === 3) {
+              this.log.warn(`Still cannot reach Ajax (${describe(error)}); trying again, with longer pauses`);
+            } else {
+              this.log.debug(`Live link to Ajax: ${describe(error)}`);
+            }
+          },
         },
       )
       : undefined;

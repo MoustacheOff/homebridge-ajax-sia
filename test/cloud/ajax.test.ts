@@ -139,6 +139,13 @@ describe('login', () => {
     await expect(cloud.login()).rejects.toMatchObject({ reason: 'unavailable' });
   });
 
+  it('says so when Ajax gives no reason, rather than ending on a colon', async () => {
+    handlers[LOGIN] = () => ({ status: GrpcStatus.UNAVAILABLE, text: '' });
+    await expect(cloud.login()).rejects.toThrow('Ajax cloud unreachable: the call ended without a reason');
+    handlers[LOGIN] = () => ({ status: 13, text: '' });
+    await expect(cloud.login()).rejects.toThrow('Ajax cloud error 13: no details');
+  });
+
   it('refuses a success without a session', async () => {
     handlers[LOGIN] = () => ({ message: success() });
     await expect(cloud.login()).rejects.toMatchObject({ reason: 'rejected' });

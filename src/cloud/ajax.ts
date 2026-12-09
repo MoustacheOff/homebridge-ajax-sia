@@ -407,10 +407,12 @@ function translate(error: GrpcError): CloudError {
   if (error.code === GrpcStatus.UNAUTHENTICATED) {
     return new CloudError('unauthenticated', 'Ajax session expired');
   }
+  // Ajax often closes a call with a status and no text; saying so beats ending the sentence on a colon.
+  const detail = error.message.trim();
   if (error.code === GrpcStatus.UNAVAILABLE || error.code === GrpcStatus.DEADLINE_EXCEEDED) {
-    return new CloudError('unavailable', `Ajax cloud unreachable: ${error.message}`);
+    return new CloudError('unavailable', `Ajax cloud unreachable: ${detail || 'the call ended without a reason'}`);
   }
-  return new CloudError('rejected', `Ajax cloud error ${error.code}: ${error.message}`);
+  return new CloudError('rejected', `Ajax cloud error ${error.code}: ${detail || 'no details'}`);
 }
 
 const SIGNALS = ['', 'none', 'weak', 'normal', 'strong', 'disconnected'];

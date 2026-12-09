@@ -403,10 +403,32 @@ describe('AjaxSiaPlatform following the devices live', () => {
       await vi.waitFor(() => expect(cloud.open.length).toBe(1));
 
       cloud.endStreams(GrpcStatus.UNAVAILABLE, 'connection reset');
-      await vi.waitFor(() => expect(messages.warn.some((line) => line.includes('Lost the live link to Ajax'))).toBe(true));
+      await vi.waitFor(() => expect(messages.info.some((line) => line.includes('Lost the live link to Ajax'))).toBe(true));
       await vi.advanceTimersByTimeAsync(5_000);
       await vi.waitFor(() => expect(messages.info.some((line) => line.includes('The live link to Ajax is back'))).toBe(true));
       expect(streamsOpened()).toBe(2);
+      // A loss that mends itself is not a warning.
+      expect(messages.warn.filter((line) => line.includes('live link'))).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('warns once when Ajax stays out of reach, and says nothing odd when it gives no reason', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      const { messages } = await launch({ liveUpdates: true }, undefined, { devices: detectors });
+      await vi.waitFor(() => expect(cloud.open.length).toBe(1));
+
+      handlers[STREAM] = () => ({ status: GrpcStatus.UNAVAILABLE, text: '' });
+      cloud.endStreams(GrpcStatus.UNAVAILABLE, '');
+      await vi.waitFor(() => expect(messages.info.some((line) => line.includes('Lost the live link'))).toBe(true));
+      expect(messages.info.some((line) => /unreachable: the call ended without a reason/.test(line))).toBe(true);
+
+      for (let i = 0; i < 4; i++) {
+        await vi.advanceTimersByTimeAsync(60_000);
+      }
+      await vi.waitFor(() => expect(messages.warn.filter((line) => line.includes('Still cannot reach Ajax'))).toHaveLength(1));
     } finally {
       vi.useRealTimers();
     }
@@ -420,7 +442,7 @@ describe('AjaxSiaPlatform following the devices live', () => {
 
       cloud.endStreams(GrpcStatus.UNAUTHENTICATED, 'expired');
       // Only once the loss is noticed is there a retry to wait for.
-      await vi.waitFor(() => expect(messages.warn.some((line) => line.includes('Lost the live link'))).toBe(true));
+      await vi.waitFor(() => expect(messages.info.some((line) => line.includes('Lost the live link'))).toBe(true));
       await vi.advanceTimersByTimeAsync(5_000);
       await vi.waitFor(() => expect(streamsOpened()).toBe(2));
       expect(cloud.calls.filter((call) => call.path.endsWith('LoginByPasswordService/execute'))).toHaveLength(2);
