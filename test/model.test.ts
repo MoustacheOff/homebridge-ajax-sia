@@ -116,6 +116,24 @@ describe('AjaxModel', () => {
       expect(groups.hub.arm).toBe('disarmed');
     });
 
+    it.each([
+      ['an arm that named no area', (m: AjaxModel) => m.apply(ev('CL')), 1],
+      ['an arm read from the cloud', (m: AjaxModel) => m.reconcile('away'), 5],
+      ['an arm under another number', (m: AjaxModel) => m.apply(ev('CL', undefined, 2)), 1],
+    ])('with a single area, any disarm ends %s', (_, arm, area) => {
+      arm(model);
+      expect(model.hub.arm).toBe('away');
+      model.apply(ev('OP', undefined, area));
+      expect(model.hub.arm).toBe('disarmed');
+    });
+
+    it('stays armed while another group is, even if `areas` is set too low', () => {
+      model.apply(ev('CG', undefined, 1));
+      model.apply(ev('CG', undefined, 2));
+      model.apply(ev('OG', undefined, 1));
+      expect(model.hub.arm).toBe('away');
+    });
+
     it('only emits when something changed', () => {
       model.apply(ev('CL', 1, 1));
       model.apply(ev('CL', 1, 1));

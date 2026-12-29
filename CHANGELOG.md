@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- With a single area, the alarm no longer stays **Away** after a disarm that carries another area number than the arming did (for example a disarm from the Ajax app). (#54)
+
 ## [1.6.2] - 2026-12-27
 
 ### Changed

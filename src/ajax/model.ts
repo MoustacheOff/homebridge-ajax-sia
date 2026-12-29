@@ -274,7 +274,10 @@ export class AjaxModel extends EventEmitter<ModelEvents> {
   }
 
   private disarm(area: number | undefined): void {
-    if (area === undefined || area === 0) {
+    // With a single area, the arming may be stored under another number than the one disarmed: 0 when the
+    // arm event named none, 1 when read from the cloud. Two areas armed means `areas` is set too low.
+    const onlyArea = this.areaCount === 1 && this.armedAreas.size <= 1;
+    if (area === undefined || area === 0 || onlyArea) {
       this.armedAreas.clear();
     } else {
       this.armedAreas.delete(area);
